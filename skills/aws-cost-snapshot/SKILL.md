@@ -1,6 +1,6 @@
 ---
 name: aws-cost-snapshot
-description: Produce a high-level AWS spend snapshot through the AWS MCP server - month-to-date, previous month, pacing, top services with month-over-month change, 60-day daily trend, 30-day forecast, credits/refunds, and linked-account breakdown. Use when the user asks "what's my AWS bill", "how much are we spending", "where's the money going", wants an executive-summary view, or as the opening step of a full audit. About 5 Cost Explorer calls (~$0.05).
+description: Produce a high-level AWS spend snapshot through the AWS MCP server - month-to-date, previous month, pacing, top services with month-over-month change, 60-day daily trend, 30-day forecast, credits/refunds, and linked-account breakdown. Use when the user asks "what's my AWS bill", "how much are we spending", "where's the money going", wants an executive-summary view, or as the opening step of a full audit. About 7 Cost Explorer calls (~$0.07), including spend by region and by billing entity (AWS vs Marketplace).
 license: MIT
 metadata:
   author: Ar9av
@@ -24,7 +24,7 @@ Not for: one service's breakdown (`aws-cost-deep-dive`), idle resources
 
 ## Cost
 
-5 CE calls = **$0.05** (more with many linked accounts' pages). State this
+7 CE calls = **$0.07** (more with many linked accounts' pages). State this
 before running if invoked on its own.
 
 ## Shared helper (paste at the top of each script run)
@@ -103,6 +103,28 @@ rows = usage(TimePeriod={"Start": str(first), "End": str(today)},
              GroupBy=[{"Type": "DIMENSION", "Key": "LINKED_ACCOUNT"}])
 ```
 
+**6. By region** (1 CE call): shows spend in regions the team may not use
+(for example a stray region, or us-west-2 charges that belong to Global
+Accelerator):
+
+```python
+rows = usage(TimePeriod={"Start": str(first), "End": str(today)},
+             Granularity="MONTHLY", Metrics=["UnblendedCost"],
+             GroupBy=[{"Type": "DIMENSION", "Key": "REGION"}])
+```
+
+**7. By billing entity** (1 CE call): separates AWS from AWS Marketplace
+(third-party subscriptions such as managed WAF rule groups or AMIs):
+
+```python
+rows = usage(TimePeriod={"Start": str(first), "End": str(today)},
+             Granularity="MONTHLY", Metrics=["UnblendedCost"],
+             GroupBy=[{"Type": "DIMENSION", "Key": "BILLING_ENTITY"}])
+```
+
+Flag any region that is not a known primary region and costs more than
+$10, and any Marketplace spend. Route both to `aws-billed-vs-existing`.
+
 **Optional, +1 call: credits and refunds** (explains "why is my bill lower
 than usage"):
 
@@ -119,6 +141,8 @@ rows = usage(TimePeriod={"Start": str(first), "End": str(today)},
 - Top 10 services table with MoM, plus a note on the top 3.
 - Daily trend with any step change called out by date.
 - Linked-account table if applicable; credits/refunds if material.
+- Region table (with a call-out for unexpected regions) and the AWS vs
+  Marketplace split.
 - Cite each call (name, dimension, date range) next to its numbers.
 
 ## Routing after the snapshot
@@ -127,6 +151,8 @@ rows = usage(TimePeriod={"Start": str(first), "End": str(today)},
 - `EC2 - Other` or `Data Transfer` in the top 5 -> `aws-data-transfer-profiler`.
 - Service up >20% MoM -> `aws-cost-anomalies` then `aws-cost-deep-dive`.
 - Forecast above what the user expects -> `aws-waste-hunter`, `aws-cost-optimizer`.
+- Odd region or Marketplace spend -> `aws-billed-vs-existing`.
+- S3 in the top 5 -> `aws-s3-audit`.
 
 ## Gotchas
 

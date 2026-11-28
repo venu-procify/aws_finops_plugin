@@ -88,8 +88,9 @@
   </div>
   <nav style="margin-top:14px">
     <a href="#summary">Summary</a><a href="#opportunities">Opportunities</a>
-    <a href="#snapshot">Spend</a><a href="#deepdive">Deep dive</a>
-    <a href="#waste">Waste</a><a href="#optimizer">Recommendations</a>
+    <a href="#snapshot">Spend</a><a href="#billed">Billed vs existing</a>
+    <a href="#deepdive">Deep dive</a><a href="#waste">Waste</a>
+    <a href="#s3">S3</a><a href="#optimizer">Recommendations</a>
     <a href="#transfer">Data transfer</a><a href="#tagging">Tagging</a>
     <a href="#anomalies">Anomalies</a><a href="#gaps">Gaps</a>
     <a href="#appendix">Appendix</a>
@@ -143,9 +144,25 @@
 <!-- one row per week or per notable day; width = amount / max * 100 -->
 <div class="tablewrap"><table><thead><tr><th>Date</th><th class="num">Amount</th><th style="width:60%"></th></tr></thead>
   <tbody><tr><td>{{DATE}}</td><td class="num">${{AMOUNT}}</td><td><div class="bar"><i style="width:{{PCT}}%"></i></div></td></tr></tbody></table></div>
+<h3>By region</h3>
+<p class="muted">Call out any region that is not a primary region and costs more than $10.</p>
+<div class="tablewrap"><table><thead><tr><th>Region</th><th class="num">This month</th><th style="width:40%"></th></tr></thead>
+  <tbody><tr><td>{{REGION}}</td><td class="num">${{AMOUNT}}</td><td><div class="bar"><i style="width:{{PCT}}%"></i></div></td></tr></tbody></table></div>
+<h3>AWS vs AWS Marketplace</h3>
+<p>{{BILLING_ENTITY_SPLIT: AWS $X, Marketplace $Y, with the Marketplace line items}}</p>
 <h3>By linked account</h3>
 <p class="muted">{{LINKED_ACCOUNT_TABLE_OR_NOTE_THAT_THIS_IS_A_SINGLE_ACCOUNT}}</p>
 <div class="src">{{API_CALLS}}</div>
+
+<!-- ============ BILLED VS EXISTING ============ -->
+<h2 id="billed">Billed vs existing resources</h2>
+<p><b>${{ZOMBIE_RECURRING}}/mo</b> is still billing with nothing found; <b>${{ZOMBIE_HISTORICAL}}</b> over 90 days has already stopped.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Service</th><th>Region</th><th class="num">90 days</th><th class="num">Last month</th><th class="num">This month</th><th>Found</th><th>Verdict</th></tr></thead>
+  <tbody><tr><td>{{SERVICE}}</td><td>{{REGION}}</td><td class="num">${{TOTAL_90D}}</td><td class="num">${{LAST}}</td><td class="num">${{MTD}}</td>
+    <td>{{FOUND_DETAIL}}</td><td><span class="pill high">Billing, nothing exists</span></td></tr></tbody>
+</table></div>
+<p class="muted">Dust under $0.50: {{DUST_COUNT}} items, ${{DUST_TOTAL}}. "Nothing found" means this profile saw none in that account and region.</p>
 
 <!-- ============ DEEP DIVE ============ -->
 <h2 id="deepdive">Deep dive: top services</h2>
@@ -169,6 +186,15 @@
   <div class="tablewrap"><table><thead><tr><th>Check</th><th>Region</th><th>Resource</th><th>Evidence</th><th class="num">$ / mo</th></tr></thead>
   <tbody><tr><td>{{CHECK}}</td><td>{{REGION}}</td><td><code>{{ID}}</code></td><td>{{EVIDENCE}}</td><td class="num">${{COST}}</td></tr></tbody></table></div>
 </details>
+
+<!-- ============ S3 ============ -->
+<h2 id="s3">S3 buckets</h2>
+<p>{{BUCKET_COUNT}} buckets, {{TOTAL_GB}} GB stored, about <b>${{S3_LIST_COST}}/mo</b> storage at list price.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Bucket</th><th>Region</th><th class="num">GB</th><th class="num">$ / mo</th><th class="num">30-day growth</th><th>Findings</th></tr></thead>
+  <tbody><tr><td><code>{{BUCKET}}</code></td><td>{{REGION}}</td><td class="num">{{GB}}</td><td class="num">${{COST}}</td><td class="num">{{GROWTH}} GB</td><td>{{NOTES}}</td></tr></tbody>
+</table></div>
+<div class="callout">Savings shown for lifecycle moves are upper bounds (they only apply to rarely read data). Requests and transfer are not included.</div>
 
 <!-- ============ OPTIMIZER ============ -->
 <h2 id="optimizer">AWS recommendations and commitments</h2>
@@ -202,6 +228,14 @@
 </table></div>
 <div class="callout">The untagged resource list is a lower bound: the Resource Groups Tagging API only returns resources that are, or once were, tagged. Trust the Cost Explorer untagged amounts.</div>
 <details><summary>Untagged resource sample</summary>{{TABLE}}</details>
+<h3>Spend by landscape / environment</h3>
+<p class="muted">Tag key used: <code>{{LANDSCAPE_KEY}}</code> (confirmed with the user).</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Landscape</th><th class="num">Cost</th><th class="num">Share</th><th>Top services</th></tr></thead>
+  <tbody><tr><td>{{LANDSCAPE}}</td><td class="num">${{COST}}</td><td class="num">{{PCT}}%</td><td>{{TOP_SERVICES}}</td></tr></tbody>
+</table></div>
+<h3>Non-production off-hours check</h3>
+<p>{{SCHEDULER_STATUS: existing start/stop schedulers and whether they are enabled and effective; otherwise the upper-bound estimate with its 10h x 5d assumption}}</p>
 
 <!-- ============ ANOMALIES ============ -->
 <h2 id="anomalies">Cost anomalies</h2>
@@ -212,6 +246,7 @@
 <h2 id="gaps">Gaps and caveats</h2>
 <!-- use class "callout gap" for missing enrollment/permissions, "callout" for caveats -->
 <div class="callout gap"><b>{{GAP_TITLE}}</b><br>{{WHAT_IS_MISSING_AND_THE_EXACT_FIX}}</div>
+<div class="callout">{{RESELLER_NOTE: if billed through a reseller/partner, Cost Explorer amounts may be discounted or credited, so list-price savings can overstate the real saving. Otherwise remove.}}</div>
 <div class="callout">All dollar figures are list price excluding discounts unless stated. Regions other than us-east-1 use us-east-1 list price as an approximation.</div>
 
 <!-- ============ APPENDIX ============ -->

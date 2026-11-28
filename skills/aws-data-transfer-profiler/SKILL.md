@@ -42,6 +42,7 @@ appear in the `inter_region` / `cross_az` buckets.
 | `internet_egress` | `CloudFront`, `DataTransfer-Out-Bytes` | CloudFront, Global Accelerator, compression |
 | `vpc_endpoints` | `VpcEndpoint` | Consolidate endpoints; compare with NAT cost |
 | `public_ipv4` | `PublicIPv4` | IPv6, release idle EIPs (`aws-waste-hunter`) |
+| `global_accelerator` | any row whose **service** is `AWS Global Accelerator` (set from the by-service pass, regardless of usage type): fixed hourly fee + data-transfer premium | Confirm every accelerator carries traffic; see `aws-waste-hunter` `ga-idle` |
 | `other_transfer` | any other `Bytes` | Inspect manually |
 
 Real usage types carry an uppercase region prefix (`USE1-NatGateway-Bytes`,
@@ -81,7 +82,9 @@ svc = pages(TimePeriod=tp, Granularity="MONTHLY", Metrics=["UnblendedCost"],
             GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}, {"Type": "DIMENSION", "Key": "USAGE_TYPE"}])
 ```
 
-Classify each group's usage type with `bucket()`, drop rows with amount 0
+In the by-service pass, override the bucket to `global_accelerator` when
+the service name is `AWS Global Accelerator`. Classify each group's usage
+type with `bucket()`, drop rows with amount 0
 or no bucket, then total per bucket, per usage type (top 15), per region,
 and per (service, bucket) (top 20).
 

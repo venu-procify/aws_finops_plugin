@@ -1,6 +1,6 @@
 ---
 name: aws-cost-audit
-description: Top-level orchestrator for a complete AWS cost audit using the AWS MCP server. Runs aws-auth-setup, aws-cost-snapshot, aws-cost-deep-dive, aws-waste-hunter, aws-cost-optimizer, aws-data-transfer-profiler, aws-tagging-audit and aws-cost-anomalies in order, with cost gates, then writes ONE complete self-contained HTML report. Use when the user asks for "a full audit", "audit my AWS costs", "comprehensive cost review", "FinOps review", "cost insights and recommendations", or anything implying they want the whole picture rather than one question.
+description: Top-level orchestrator for a complete AWS cost audit using the AWS MCP server. Runs aws-auth-setup, aws-cost-snapshot, aws-billed-vs-existing, aws-cost-deep-dive, aws-waste-hunter, aws-s3-audit, aws-cost-optimizer, aws-data-transfer-profiler, aws-tagging-audit and aws-cost-anomalies in order, with cost gates, then writes ONE complete self-contained HTML report. Use when the user asks for "a full audit", "audit my AWS costs", "comprehensive cost review", "FinOps review", "cost insights and recommendations", or anything implying they want the whole picture rather than one question.
 license: MIT
 metadata:
   author: Ar9av
@@ -25,7 +25,7 @@ CLI.
    the report.
 3. **Cost Explorer costs $0.01 per call** (`ce:Get*`). Count calls. Tell the
    user the estimate and ask before a stage that adds more than ~10 calls
-   in total or uses hourly granularity. A default audit is ~$0.15-0.30.
+   in total or uses hourly granularity. A default audit is ~$0.30-0.40.
 4. **Cite the call.** Every number in the report must carry the API call that
    produced it (e.g. `ce.get_cost_and_usage(GroupBy=SERVICE, 2026-10-01..2026-11-28)`),
    so the user can reproduce it.
@@ -40,18 +40,25 @@ CLI.
 | # | Stage (skill) | CE calls | Gate |
 |---|---|---|---|
 | 1 | `aws-auth-setup`: identity + permission probe | 1 | stop on failure |
-| 2 | `aws-cost-snapshot`: spend, trend, top services, forecast | ~5 | none |
-| 3 | `aws-cost-deep-dive` on the top 1-3 services | ~3 each | ask: which services, resource-level? |
-| 4 | `aws-waste-hunter`: idle/orphaned resources, all regions | 0 | none |
-| 5 | `aws-cost-optimizer`: COH, Compute Optimizer, TA, SP/RI | ~6 | none |
-| 6 | `aws-data-transfer-profiler` | 2-3 | none |
-| 7 | `aws-tagging-audit` | 1 + N keys | ask for required tag keys |
-| 8 | `aws-cost-anomalies` | 3 | none |
-| 9 | Build and write the HTML report | 0 | none |
+| 2 | `aws-cost-snapshot`: spend, trend, top services, forecast, regions, Marketplace | ~7 | none |
+| 3 | `aws-billed-vs-existing`: billed services/regions with nothing behind them | 1-2 | none |
+| 4 | `aws-cost-deep-dive` on the top 1-3 services | ~3 each | ask: which services, resource-level? |
+| 5 | `aws-waste-hunter`: idle/orphaned resources, all regions (5 scripts) | 0 | none |
+| 6 | `aws-s3-audit`: per-bucket lifecycle, growth, log buckets | 0 | none |
+| 7 | `aws-cost-optimizer`: COH, Compute Optimizer, TA, SP/RI | ~6 | none |
+| 8 | `aws-data-transfer-profiler` | 2-3 | none |
+| 9 | `aws-tagging-audit` (incl. spend by landscape, off-hours check) | 2 + N keys | ask for required tag keys and the landscape tag key |
+| 10 | `aws-cost-anomalies` | 3 | none |
+| 11 | Build and write the HTML report | 0 | none |
 
-Before stage 2, state the plan and the estimated total CE spend and ask the
-user to confirm. If they asked for specific areas only, run just those
-stages (always 1, plus 9).
+A default audit is about **$0.30-0.40** in Cost Explorer charges. Before
+stage 2, state the plan and the estimated total CE spend and ask the user to
+confirm. If they asked for specific areas only, run just those stages
+(always 1, plus 11).
+
+Ask once, up front, for anything stages need from the user: required tag
+keys, the landscape/environment tag key, whether the bill goes through a
+reseller or partner (see "Reseller caveat"), and which regions are primary.
 
 Keep each stage's results in a compact structure as you go (a short list of
 findings with `amount`, `evidence`, `call`). You will need them for the
@@ -80,13 +87,26 @@ Required content:
 3. **Top opportunities**: ranked table of every savings item across stages:
    action, source skill, estimated monthly savings, effort, risk, evidence
    (resource IDs + the API call).
-4. **One section per stage**: spend snapshot, deep dives, waste, AWS
-   recommendations + commitments, data transfer, tagging, anomalies. Use
-   the inline bar chart / table components from the template.
+4. **One section per stage**: spend snapshot (incl. region and Marketplace
+   split), billed-vs-existing, deep dives, waste, S3, AWS recommendations +
+   commitments, data transfer, tagging (incl. spend by landscape and the
+   off-hours check), anomalies. Use the inline bar chart / table components
+   from the template.
 5. **Gaps and caveats**: not enrolled (COH, Compute Optimizer, Anomaly
    Detection), missing permissions, resource-level data off, list-price
    assumptions, "untagged list is a lower bound".
 6. **Appendix**: methodology, every API call with parameters, raw data JSON.
+
+**Reseller caveat.** If the account is billed through a reseller or managed
+services partner (the user will know, or Cost Explorer shows credits /
+discounts that do not match list prices), Cost Explorer amounts may be
+discounted or credited, so list-price savings estimates can **overstate**
+the real saving. Say so in the Gaps section and mark list-price estimates
+accordingly. Do not assume either way: ask.
+
+**Zombie spend** (from `aws-billed-vs-existing`) goes in the opportunities
+table only for items billing in the latest month with nothing found;
+"historical only" items are informational.
 
 Savings in the "Top opportunities" table must not double count: Cost
 Optimization Hub already dedupes its own items, and Compute Optimizer /

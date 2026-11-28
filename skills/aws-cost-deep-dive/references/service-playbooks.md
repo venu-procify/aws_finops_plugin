@@ -195,3 +195,76 @@ inter-region data transfer, inter-AZ data transfer, EIPs.
 - **ElastiCache**: `NodeUsage:<type>`.
 - **OpenSearch / Elasticsearch Service**: `ES:InstanceHour.*`,
   `ES:Storage-GB-Hours`.
+
+---
+
+## Security and operations services (usage-priced)
+
+These are small individually and easy to forget. Pull the service's usage
+types with the deep dive, then use the drivers below. Do not guess usage-type
+strings: read them from the result.
+
+### AWS Config
+- **Driver**: configuration items recorded (every change to every recorded
+  resource) and rule evaluations. Recording **all** resource types
+  continuously in busy accounts is the usual cause of a large bill.
+- **Check**: recorder scope (all resources vs selected), number of rules, and
+  whether global resource types are recorded in more than one region.
+- **Route**: `aws-billed-vs-existing` if the recorder is in an unexpected region.
+
+### Amazon GuardDuty
+- **Driver**: volume analysed (CloudTrail management and S3 data events,
+  VPC flow logs, DNS logs, plus optional protection plans: S3, EKS, Malware,
+  RDS, Lambda).
+- **Check**: which protection plans are enabled and whether every region has
+  it on; a sudden jump usually follows a new data source or a busy S3 bucket.
+
+### Amazon Inspector
+- **Driver**: per-instance, per-image and per-Lambda scanning. Charges scale
+  with the number of scanned resources and rescans (new container images).
+- **Check**: ECR repositories with continuous scanning and many pushes.
+
+### AWS CloudTrail
+- **Driver**: first management-event trail is free; extra trails, data events
+  and CloudTrail Lake are billed per event.
+- **Check**: duplicate trails, data-event selectors on busy S3 buckets.
+  Also look at the S3 bucket storing the trail (`aws-s3-audit`).
+
+### AWS WAF
+- **Driver**: per web ACL ($5/month), per rule and rule group, per million
+  requests, plus **Marketplace managed rule groups** billed through
+  AWS Marketplace (for example third-party rule sets).
+- **Check**: ACLs attached to nothing (`aws-waste-hunter`), rule counts,
+  Marketplace rule subscriptions (`aws-billed-vs-existing` billing-entity view).
+
+### AWS Global Accelerator
+- **Driver**: fixed hourly fee per accelerator plus a data-transfer premium
+  per GB. Side effects appear in other services and regions (VPC / public
+  IPv4 lines in us-west-2, where the control plane lives).
+- **Check**: endpoint groups with no endpoints, accelerators with no traffic
+  (`aws-waste-hunter`); region split in `aws-cost-snapshot`.
+
+### Amazon SES and AWS End User Messaging (SMS / Pinpoint)
+- **Driver**: SES per 1,000 emails and attachments; SMS per message and per
+  provisioned phone number / sender ID. Charges can appear with no numbers
+  provisioned if messages were sent via a quickstart config set.
+- **Check**: usage types by country for SMS; quickstart bucket and config
+  sets. Route unexplained SMS charges to `aws-billed-vs-existing`.
+
+### AWS Backup
+- **Driver**: warm storage per GB-month by resource type (EBS, EFS, RDS,
+  S3, ...), restore and cross-region copy.
+- **Check**: recovery points without expiry, plans with retention far above
+  need, duplicate plans backing up the same resource (`aws-waste-hunter`).
+
+### Amazon EFS
+- **Driver**: GB-month by storage class (Standard vs Infrequent Access vs
+  Archive), provisioned throughput, requests for IA reads.
+- **Check**: lifecycle policy to IA, idle file systems, provisioned
+  throughput set higher than used (`aws-waste-hunter`).
+
+### AWS Marketplace
+- **Driver**: third-party AMI hours, SaaS and managed rule subscriptions,
+  billed by the vendor through AWS.
+- **Check**: `BILLING_ENTITY = AWS Marketplace` in the snapshot; review
+  subscriptions in the console (the API cannot list them).

@@ -27,8 +27,9 @@ Look-back: 30 days.
 
 ## Cost
 
-1 + N Cost Explorer calls = **$0.01 x (1 + N)**. The Resource Groups
-Tagging API is free.
+1 + N Cost Explorer calls = **$0.01 x (1 + N)**, plus 1 for the
+landscape view (Step 4): about $0.05 for 3 required keys. The Resource
+Groups Tagging API and EventBridge reads are free.
 
 ## Scripts
 
@@ -107,8 +108,56 @@ with ThreadPoolExecutor(8) as ex:
 Summarise: total count, count by service (worst-tagged resource types),
 and a sample of ~100 ARNs.
 
+### Step 4: spend by landscape / environment (1 CE call)
+
+Ask the user which tag key marks the environment or landscape (for example
+dev, qa, prd, demo and customer landscapes). If they do not know, list
+candidates from `boto3.client("resourcegroupstaggingapi", region_name="us-east-1").get_tag_keys()`
+(look for `Environment`, `env`, `Landscape`, `Stage`, `Tier`) and ask. Never
+assume a key.
+
+```python
+LANDSCAPE_KEY = "Environment"          # confirmed with the user
+r = ce.get_cost_and_usage(TimePeriod={"Start": str(start), "End": str(today)},
+      Granularity="MONTHLY", Metrics=["UnblendedCost"],
+      GroupBy=[{"Type": "TAG", "Key": LANDSCAPE_KEY}, {"Type": "DIMENSION", "Key": "SERVICE"}])
+# aggregate: per landscape total, top 3 services, and the untagged ("") bucket
+```
+
+Report cost per landscape, each landscape's share, and the untagged
+remainder. The key must be activated for cost allocation (Step 1) or the
+result is all-untagged.
+
+### Step 5: off-hours scheduling check for non-production
+
+Non-prod landscapes that run 24x7 are a common saving. From Step 4, take the
+compute-type services (`Amazon Elastic Compute Cloud - Compute`,
+`Amazon Relational Database Service`) for each non-prod landscape.
+
+```python
+ev = boto3.client("events", region_name="ap-south-1")        # use the primary region
+rules, tok = [], None
+while True:
+    r = ev.list_rules(**({"NextToken": tok} if tok else {}))
+    rules += r["Rules"]; tok = r.get("NextToken")
+    if not tok: break
+sched = [x for x in rules if x.get("ScheduleExpression")]
+# show name, schedule, state (ENABLED / DISABLED) for rules whose name or target
+# suggests start/stop scheduling, via ev.list_targets_by_rule(Rule=name)
+```
+
+If start/stop schedulers exist (for example Lambda functions named
+`*start*` / `*stop*`), verify they are **ENABLED** and actually cover the
+non-prod resources; if the non-prod compute cost shows no weekday/weekend or
+night pattern, the scheduler is probably not effective. If none exist,
+estimate the opportunity as an **upper bound**: running 10 h x 5 days is 50 of
+168 weekly hours, so at most about 70% of that landscape's *compute* cost
+(storage and fixed fees do not scale down). State the assumption and never
+present it as a firm saving.
+
 ## What to report
 
+- Cost per landscape table (Step 4) and the off-hours check (Step 5).
 - Required keys table: active for cost allocation (yes / no), covered %,
   untagged $, tagged $.
 - Inactive required keys: the single biggest fix (activate in the Billing
