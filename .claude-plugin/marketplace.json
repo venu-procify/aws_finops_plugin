@@ -1,0 +1,15 @@
+{
+  "name": "procify-finops",
+  "owner": { "name": "venu", "url": "https://github.com/venu-procify" },
+  "metadata": { "description": "Procify FinOps plugins for Claude Code" },
+  "plugins": [
+    {
+      "name": "aws-cost-auditor",
+      "source": "./",
+      "description": "Read-only AWS FinOps audit through the AWS MCP server: cost insights, deep dives, waste, recommendations, data transfer, tagging and one complete HTML report.",
+      "version": "2.0.0",
+      "category": "finops",
+      "keywords": ["aws", "finops", "cost", "mcp"]
+    }
+  ]
+}
