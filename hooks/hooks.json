@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*aws-mcp.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-readonly.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-readonly.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-readonly.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-readonly.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

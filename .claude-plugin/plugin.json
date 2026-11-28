@@ -1,6 +1,10 @@
 {
   "name": "aws-cost-auditor",
-  "description": "AWS FinOps skill pack for Claude Code",
-  "version": "1.1.0",
-  "skills": "../.claude/skills/"
+  "description": "AWS FinOps audit plugin. Uses the AWS MCP server (read-only) to pull cost insights, deep dives, waste findings, rightsizing recommendations, data-transfer and tagging analysis, then writes one complete HTML report.",
+  "version": "2.0.0",
+  "author": { "name": "venu", "url": "https://github.com/venu-procify" },
+  "homepage": "https://github.com/venu-procify/aws_finops_plugin",
+  "repository": "https://github.com/venu-procify/aws_finops_plugin",
+  "license": "MIT",
+  "keywords": ["aws", "cost", "finops", "cloud", "optimization", "billing", "mcp"]
 }

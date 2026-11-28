@@ -1,0 +1,232 @@
+<!doctype html>
+<!--
+  AWS COST AUDIT REPORT TEMPLATE
+  Fill every {{PLACEHOLDER}} and repeat the marked blocks. Keep it a single
+  self-contained file: inline CSS only, no external requests, no JS needed.
+  Remove this header comment and the per-block "repeat" comments in the final
+  file. Escape &, <, > in any text you insert (resource names, ARNs, error
+  messages). Bars: width = value / max * 100 (percent). If a stage was skipped
+  or failed, keep its section and say why instead of deleting it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Cost Audit {{DATE}}</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#fff; --ink:#16202b; --muted:#5b6876; --line:#e2e6eb;
+    --accent:#2563eb; --good:#15803d; --warn:#b45309; --bad:#b91c1c;
+    --bar:#93b4f5; --bar2:#2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1319; --card:#161d26; --ink:#e6ebf1; --muted:#97a3b1;
+      --line:#2a3441; --accent:#6ea0ff; --good:#4ade80; --warn:#fbbf24;
+      --bad:#f87171; --bar:#35507f; --bar2:#6ea0ff; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  h2 { font-size:20px; margin:36px 0 12px; padding-bottom:6px;
+    border-bottom:1px solid var(--line); }
+  h3 { font-size:16px; margin:20px 0 8px; }
+  .muted { color:var(--muted); }
+  .meta { display:flex; flex-wrap:wrap; gap:8px 24px; margin:8px 0 0;
+    color:var(--muted); font-size:13px; }
+  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:14px 16px; }
+  .kpi .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .kpi .value { font-size:26px; font-weight:650; margin-top:2px; }
+  .kpi .sub { font-size:12px; color:var(--muted); }
+  .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; background:var(--card);
+    border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:14px; }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); background:var(--bg); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  .tablewrap { overflow-x:auto; }
+  code { font:12px ui-monospace,Menlo,Consolas,monospace; background:var(--bg);
+    border:1px solid var(--line); border-radius:4px; padding:1px 4px; word-break:break-all; }
+  .bar { background:var(--line); border-radius:4px; height:10px; min-width:80px; }
+  .bar > i { display:block; height:100%; border-radius:4px; background:var(--bar2); }
+  .pill { display:inline-block; font-size:11px; padding:1px 8px; border-radius:99px;
+    border:1px solid var(--line); color:var(--muted); }
+  .pill.high { color:var(--bad); border-color:var(--bad); }
+  .pill.med  { color:var(--warn); border-color:var(--warn); }
+  .pill.low  { color:var(--good); border-color:var(--good); }
+  .callout { border-left:4px solid var(--warn); background:var(--card);
+    border-radius:0 8px 8px 0; padding:10px 14px; margin:12px 0; }
+  .callout.gap { border-color:var(--bad); }
+  .callout.ok { border-color:var(--good); }
+  details { background:var(--card); border:1px solid var(--line); border-radius:8px;
+    padding:8px 12px; margin:8px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  pre { overflow:auto; max-height:420px; font:12px ui-monospace,Menlo,Consolas,monospace; }
+  nav a { margin-right:14px; color:var(--accent); text-decoration:none; font-size:14px; }
+  .src { font-size:12px; color:var(--muted); margin-top:4px; }
+  @media print { body{background:#fff;} details{display:block;} details>summary{display:none;} }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ============ HEADER ============ -->
+<header>
+  <h1>AWS Cost Audit</h1>
+  <div class="muted">{{ONE_LINE_SUMMARY, e.g. "Spend is up 12% month over month; $4.2k/month of savings identified"}}</div>
+  <div class="meta">
+    <span>Account: <code>{{ACCOUNT_ID}}</code></span>
+    <span>Identity: <code>{{IDENTITY_ARN}}</code></span>
+    <span>Period: {{PERIOD_START}} to {{PERIOD_END}}</span>
+    <span>Regions scanned: {{REGION_COUNT}}</span>
+    <span>Run: {{DATE}}</span>
+    <span>Cost Explorer calls: {{CE_CALLS}} (about ${{CE_COST}})</span>
+  </div>
+  <nav style="margin-top:14px">
+    <a href="#summary">Summary</a><a href="#opportunities">Opportunities</a>
+    <a href="#snapshot">Spend</a><a href="#deepdive">Deep dive</a>
+    <a href="#waste">Waste</a><a href="#optimizer">Recommendations</a>
+    <a href="#transfer">Data transfer</a><a href="#tagging">Tagging</a>
+    <a href="#anomalies">Anomalies</a><a href="#gaps">Gaps</a>
+    <a href="#appendix">Appendix</a>
+  </nav>
+</header>
+
+<!-- ============ EXECUTIVE SUMMARY ============ -->
+<h2 id="summary">Executive summary</h2>
+<div class="grid">
+  <div class="card kpi"><div class="label">Month to date</div><div class="value">${{MTD}}</div><div class="sub">{{DAYS_ELAPSED}} days elapsed</div></div>
+  <div class="card kpi"><div class="label">Last month</div><div class="value">${{PREV_MONTH}}</div><div class="sub">{{MOM_PACING}} pacing vs last month</div></div>
+  <div class="card kpi"><div class="label">30-day forecast</div><div class="value">${{FORECAST}}</div><div class="sub">80% interval ${{FC_LOW}} to ${{FC_HIGH}}</div></div>
+  <div class="card kpi"><div class="label">Savings identified</div><div class="value good">${{TOTAL_SAVINGS}}/mo</div><div class="sub">{{N_OPPS}} opportunities, deduplicated</div></div>
+</div>
+<ul>
+  <!-- max 5 bullets -->
+  <li>{{HEADLINE_1}}</li>
+  <li>{{HEADLINE_2}}</li>
+  <li>{{HEADLINE_3}}</li>
+</ul>
+
+<!-- ============ TOP OPPORTUNITIES ============ -->
+<h2 id="opportunities">Top opportunities</h2>
+<p class="muted">Ranked by estimated monthly savings. List price, excluding any discount, unless noted. Each resource is counted once.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>#</th><th>Action</th><th>Source</th><th class="num">Est. savings / mo</th><th>Effort</th><th>Risk</th><th>Evidence</th></tr></thead>
+  <tbody>
+    <!-- repeat per opportunity -->
+    <tr>
+      <td>1</td><td>{{ACTION}}</td><td>{{SOURCE_SKILL}}</td>
+      <td class="num">${{SAVINGS}}</td>
+      <td><span class="pill low">Low</span></td><td><span class="pill med">Medium</span></td>
+      <td><code>{{RESOURCE_IDS}}</code><div class="src">{{API_CALL}}</div></td>
+    </tr>
+  </tbody>
+</table></div>
+
+<!-- ============ SPEND SNAPSHOT ============ -->
+<h2 id="snapshot">Spend snapshot</h2>
+<h3>Top services</h3>
+<div class="tablewrap"><table>
+  <thead><tr><th>Service</th><th class="num">This month</th><th class="num">Last month</th><th class="num">MoM</th><th style="width:22%">Share</th></tr></thead>
+  <tbody>
+    <!-- repeat -->
+    <tr><td>{{SERVICE}}</td><td class="num">${{MTD}}</td><td class="num">${{PREV}}</td>
+      <td class="num bad">{{DELTA_PCT}}</td>
+      <td><div class="bar"><i style="width:{{PCT_OF_MAX}}%"></i></div></td></tr>
+  </tbody>
+</table></div>
+<h3>Daily spend, last 60 days</h3>
+<!-- one row per week or per notable day; width = amount / max * 100 -->
+<div class="tablewrap"><table><thead><tr><th>Date</th><th class="num">Amount</th><th style="width:60%"></th></tr></thead>
+  <tbody><tr><td>{{DATE}}</td><td class="num">${{AMOUNT}}</td><td><div class="bar"><i style="width:{{PCT}}%"></i></div></td></tr></tbody></table></div>
+<h3>By linked account</h3>
+<p class="muted">{{LINKED_ACCOUNT_TABLE_OR_NOTE_THAT_THIS_IS_A_SINGLE_ACCOUNT}}</p>
+<div class="src">{{API_CALLS}}</div>
+
+<!-- ============ DEEP DIVE ============ -->
+<h2 id="deepdive">Deep dive: top services</h2>
+<!-- repeat per service -->
+<h3>{{SERVICE}} (${{TOTAL}})</h3>
+<div class="grid">
+  <div class="card"><b>By usage type</b>{{TABLE_OR_BARS}}</div>
+  <div class="card"><b>By region</b>{{TABLE_OR_BARS}}</div>
+</div>
+<p>{{INTERPRETATION: what the top usage types mean, what to do, which skill covers it}}</p>
+<div class="src">{{API_CALLS}}</div>
+
+<!-- ============ WASTE ============ -->
+<h2 id="waste">Waste: idle and orphaned resources</h2>
+<p><b>${{WASTE_TOTAL}}/mo</b> across {{WASTE_COUNT}} resources in {{REGIONS_WITH_FINDINGS}} regions (list price).</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Check</th><th class="num">Findings</th><th class="num">Est. cost / mo</th><th>Notes</th></tr></thead>
+  <tbody><tr><td>{{CHECK}}</td><td class="num">{{N}}</td><td class="num">${{COST}}</td><td>{{NOTE}}</td></tr></tbody>
+</table></div>
+<details><summary>Resource list ({{N}})</summary>
+  <div class="tablewrap"><table><thead><tr><th>Check</th><th>Region</th><th>Resource</th><th>Evidence</th><th class="num">$ / mo</th></tr></thead>
+  <tbody><tr><td>{{CHECK}}</td><td>{{REGION}}</td><td><code>{{ID}}</code></td><td>{{EVIDENCE}}</td><td class="num">${{COST}}</td></tr></tbody></table></div>
+</details>
+
+<!-- ============ OPTIMIZER ============ -->
+<h2 id="optimizer">AWS recommendations and commitments</h2>
+<div class="grid">
+  <div class="card kpi"><div class="label">Cost Optimization Hub</div><div class="value">${{COH_SAVINGS}}/mo</div><div class="sub">{{COH_STATUS}}</div></div>
+  <div class="card kpi"><div class="label">Compute Optimizer</div><div class="value">{{CO_COUNT}} findings</div><div class="sub">{{CO_STATUS}}</div></div>
+  <div class="card kpi"><div class="label">Savings Plans utilization</div><div class="value">{{SP_UTIL}}%</div><div class="sub">coverage {{SP_COV}}%</div></div>
+  <div class="card kpi"><div class="label">Reservation utilization</div><div class="value">{{RI_UTIL}}%</div><div class="sub">coverage {{RI_COV}}%</div></div>
+</div>
+<div class="tablewrap"><table>
+  <thead><tr><th>Action</th><th>Resource</th><th class="num">Current / mo</th><th class="num">Savings / mo</th><th>Effort</th><th>Restart</th></tr></thead>
+  <tbody><tr><td>{{ACTION}}</td><td><code>{{ID}}</code></td><td class="num">${{CURRENT}}</td><td class="num">${{SAVINGS}}</td><td>{{EFFORT}}</td><td>{{RESTART}}</td></tr></tbody>
+</table></div>
+<p>{{COMMITMENT_COMMENTARY: utilization below 90% is a yellow flag; purchase recommendations if any}}</p>
+
+<!-- ============ DATA TRANSFER ============ -->
+<h2 id="transfer">Data transfer</h2>
+<p>Total transfer-related cost: <b>${{TRANSFER_TOTAL}}</b> ({{PCT_OF_BILL}}% of spend).</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Bucket</th><th class="num">Amount</th><th class="num">% of transfer</th><th style="width:30%"></th></tr></thead>
+  <tbody><tr><td>{{BUCKET}}</td><td class="num">${{AMOUNT}}</td><td class="num">{{PCT}}%</td><td><div class="bar"><i style="width:{{PCT}}%"></i></div></td></tr></tbody>
+</table></div>
+<h3>Which services generate it</h3>{{BY_SERVICE_TABLE}}
+<h3>Recommendations</h3><ul><li>{{RECOMMENDATION}}</li></ul>
+
+<!-- ============ TAGGING ============ -->
+<h2 id="tagging">Tagging and cost allocation</h2>
+<div class="tablewrap"><table>
+  <thead><tr><th>Required key</th><th>Cost-allocation status</th><th class="num">Covered</th><th class="num">Untagged $</th></tr></thead>
+  <tbody><tr><td><code>{{KEY}}</code></td><td>{{ACTIVE_OR_INACTIVE}}</td><td class="num">{{PCT}}%</td><td class="num">${{UNTAGGED}}</td></tr></tbody>
+</table></div>
+<div class="callout">The untagged resource list is a lower bound: the Resource Groups Tagging API only returns resources that are, or once were, tagged. Trust the Cost Explorer untagged amounts.</div>
+<details><summary>Untagged resource sample</summary>{{TABLE}}</details>
+
+<!-- ============ ANOMALIES ============ -->
+<h2 id="anomalies">Cost anomalies</h2>
+<p>{{MONITOR_COUNT}} monitors, {{SUBSCRIPTION_COUNT}} subscriptions, {{ANOMALY_COUNT}} anomalies in the last 90 days.</p>
+{{ANOMALY_TABLE_OR_GAP_CALLOUT}}
+
+<!-- ============ GAPS ============ -->
+<h2 id="gaps">Gaps and caveats</h2>
+<!-- use class "callout gap" for missing enrollment/permissions, "callout" for caveats -->
+<div class="callout gap"><b>{{GAP_TITLE}}</b><br>{{WHAT_IS_MISSING_AND_THE_EXACT_FIX}}</div>
+<div class="callout">All dollar figures are list price excluding discounts unless stated. Regions other than us-east-1 use us-east-1 list price as an approximation.</div>
+
+<!-- ============ APPENDIX ============ -->
+<h2 id="appendix">Appendix</h2>
+<h3>Methodology</h3>
+<p>Read-only audit through the AWS MCP server. No resources were created, modified or deleted.</p>
+<h3>API calls made</h3>
+<div class="tablewrap"><table>
+  <thead><tr><th>#</th><th>Stage</th><th>Call</th><th class="num">CE cost</th></tr></thead>
+  <tbody><tr><td>1</td><td>{{STAGE}}</td><td><code>{{CALL_WITH_PARAMS}}</code></td><td class="num">$0.01</td></tr></tbody>
+</table></div>
+<details><summary>Raw data (JSON)</summary>
+<pre id="raw-data">{{ESCAPED_JSON}}</pre>
+</details>
+
+</main>
+</body>
+</html>
